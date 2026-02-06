@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Multi-AI Critique Service</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #232733;
+      --border: #2e3345;
+      --text: #e1e4ed;
+      --text-muted: #8b90a0;
+      --accent: #6c63ff;
+      --accent-hover: #5a52d5;
+      --green: #34d399;
+      --yellow: #fbbf24;
+      --red: #f87171;
+      --blue: #60a5fa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+    h1 {
+      font-size: 1.8rem;
+      margin-bottom: 0.25rem;
+    }
+    .subtitle {
+      color: var(--text-muted);
+      margin-bottom: 2rem;
+      font-size: 0.95rem;
+    }
+
+    /* Status bar */
+    .status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .status-chip {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 9999px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .status-chip .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    .dot-green { background: var(--green); }
+    .dot-red { background: var(--red); }
+    .dot-yellow { background: var(--yellow); }
+
+    /* Google auth */
+    .google-auth {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+      padding: 0.75rem 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .google-auth button {
+      padding: 0.4rem 1rem;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    .btn-google {
+      background: #4285f4;
+      color: white;
+    }
+    .btn-google:hover { background: #3367d6; }
+    .btn-disconnect {
+      background: var(--surface2);
+      color: var(--text-muted);
+      border: 1px solid var(--border) !important;
+    }
+
+    /* Prompt area */
+    .prompt-section {
+      margin-bottom: 1.5rem;
+    }
+    .prompt-section textarea {
+      width: 100%;
+      min-height: 120px;
+      padding: 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.95rem;
+      font-family: inherit;
+      resize: vertical;
+    }
+    .prompt-section textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .btn-run {
+      margin-top: 0.75rem;
+      padding: 0.7rem 2rem;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-run:hover { background: var(--accent-hover); }
+    .btn-run:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Progress */
+    .progress-log {
+      margin-bottom: 1.5rem;
+      padding: 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 0.82rem;
+      max-height: 200px;
+      overflow-y: auto;
+      display: none;
+    }
+    .progress-log .line {
+      padding: 2px 0;
+      color: var(--text-muted);
+    }
+    .progress-log .line.phase { color: var(--blue); font-weight: 600; }
+    .progress-log .line.error { color: var(--red); }
+
+    /* Results */
+    .results { display: none; }
+    .results h2 {
+      font-size: 1.3rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .model-section {
+      margin-bottom: 2rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .model-header {
+      padding: 1rem 1.25rem;
+      background: var(--surface2);
+      font-weight: 600;
+      font-size: 1.05rem;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .model-header:hover { background: var(--border); }
+    .model-body {
+      padding: 1.25rem;
+    }
+    .response-block {
+      margin-bottom: 1.25rem;
+    }
+    .response-block h4 {
+      font-size: 0.85rem;
+      color: var(--accent);
+      margin-bottom: 0.5rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .response-text {
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      color: var(--text);
+      background: var(--bg);
+      padding: 1rem;
+      border-radius: 6px;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .critique-section {
+      margin-top: 1rem;
+      border-top: 1px solid var(--border);
+      padding-top: 1rem;
+    }
+    .critique-block {
+      margin-bottom: 1rem;
+      padding: 1rem;
+      background: var(--bg);
+      border-radius: 6px;
+      border-left: 3px solid var(--accent);
+    }
+    .critique-block h5 {
+      font-size: 0.82rem;
+      color: var(--yellow);
+      margin-bottom: 0.5rem;
+    }
+    .critique-text {
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      color: var(--text-muted);
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    /* Export bar */
+    .export-bar {
+      display: none;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      padding: 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .btn-export {
+      padding: 0.5rem 1.25rem;
+      background: var(--green);
+      color: #000;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .btn-export:hover { opacity: 0.85; }
+    .btn-export:disabled { opacity: 0.5; cursor: not-allowed; }
+    .export-link a {
+      color: var(--blue);
+      text-decoration: none;
+    }
+    .export-link a:hover { text-decoration: underline; }
+
+    /* Spinner */
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid var(--text-muted);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-right: 0.5rem;
+      vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Multi-AI Critique Service</h1>
+    <p class="subtitle">Send a prompt to Claude, ChatGPT, Grok &amp; Gemini, then watch them critique each other.</p>
+
+    <div id="statusBar" class="status-bar"></div>
+
+    <div id="googleAuth" class="google-auth" style="display:none;">
+      <span id="googleStatus">Google Docs:</span>
+      <button id="googleBtn" class="btn-google" onclick="connectGoogle()">Connect Google Account</button>
+    </div>
+
+    <div class="prompt-section">
+      <textarea id="promptInput" placeholder="Enter your prompt here... All configured AI models will respond, then critique each other's answers."></textarea>
+      <button id="runBtn" class="btn-run" onclick="runCritique()">Run Multi-AI Critique</button>
+    </div>
+
+    <div id="progressLog" class="progress-log"></div>
+
+    <div id="exportBar" class="export-bar">
+      <button id="exportBtn" class="btn-export" onclick="exportToDoc()">Export to Google Docs</button>
+      <span id="exportStatus"></span>
+      <span id="exportLink" class="export-link"></span>
+    </div>
+
+    <div id="results" class="results">
+      <h2>Results</h2>
+      <div id="resultsContent"></div>
+    </div>
+  </div>
+
+  <script>
+    let currentResult = null;
+
+    // Check status on load
+    window.addEventListener('DOMContentLoaded', async () => {
+      // Check for OAuth redirect
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('google_auth') === 'success') {
+        history.replaceState({}, '', '/');
+      } else if (params.get('google_auth') === 'error') {
+        alert('Google authentication failed: ' + (params.get('message') || 'Unknown error'));
+        history.replaceState({}, '', '/');
+      }
+      await refreshStatus();
+    });
+
+    async function refreshStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+
+        // Provider chips
+        const bar = document.getElementById('statusBar');
+        const allModels = ['Claude', 'ChatGPT', 'Grok', 'Gemini'];
+        bar.innerHTML = allModels.map(name => {
+          const isActive = data.configuredProviders.includes(name);
+          return `<span class="status-chip">
+            <span class="dot ${isActive ? 'dot-green' : 'dot-red'}"></span>
+            ${name}
+          </span>`;
+        }).join('');
+
+        // Google auth
+        const googleAuth = document.getElementById('googleAuth');
+        googleAuth.style.display = 'flex';
+        const googleBtn = document.getElementById('googleBtn');
+        const googleStatus = document.getElementById('googleStatus');
+
+        if (!data.googleDocs.configured) {
+          googleStatus.textContent = 'Google Docs: Not configured (set GOOGLE_CLIENT_ID in .env)';
+          googleBtn.style.display = 'none';
+        } else if (data.googleDocs.authenticated) {
+          googleStatus.textContent = 'Google Docs: Connected';
+          googleBtn.textContent = 'Disconnect';
+          googleBtn.className = 'btn-disconnect';
+          googleBtn.onclick = disconnectGoogle;
+        } else {
+          googleStatus.textContent = 'Google Docs:';
+          googleBtn.textContent = 'Connect Google Account';
+          googleBtn.className = 'btn-google';
+          googleBtn.onclick = connectGoogle;
+        }
+      } catch (e) {
+        console.error('Failed to fetch status:', e);
+      }
+    }
+
+    function connectGoogle() {
+      window.location.href = '/auth/google';
+    }
+
+    async function disconnectGoogle() {
+      await fetch('/auth/google/disconnect', { method: 'POST' });
+      await refreshStatus();
+    }
+
+    function addProgress(text, className = '') {
+      const log = document.getElementById('progressLog');
+      log.style.display = 'block';
+      const line = document.createElement('div');
+      line.className = 'line ' + className;
+      line.textContent = text;
+      log.appendChild(line);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    async function runCritique() {
+      const prompt = document.getElementById('promptInput').value.trim();
+      if (!prompt) return alert('Please enter a prompt.');
+
+      const runBtn = document.getElementById('runBtn');
+      runBtn.disabled = true;
+      runBtn.innerHTML = '<span class="spinner"></span> Running...';
+
+      const progressLog = document.getElementById('progressLog');
+      progressLog.innerHTML = '';
+      progressLog.style.display = 'block';
+
+      document.getElementById('results').style.display = 'none';
+      document.getElementById('exportBar').style.display = 'none';
+      currentResult = null;
+
+      addProgress('Starting multi-AI critique pipeline...', 'phase');
+
+      try {
+        const res = await fetch('/api/critique', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt }),
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          addProgress('Error: ' + data.error, 'error');
+          return;
+        }
+
+        // Replay progress log
+        for (const event of data.progressLog) {
+          if (event.type === 'phase') {
+            addProgress(event.phase, 'phase');
+          } else if (event.type === 'status') {
+            const targetStr = event.target ? ` ${event.target}'s response` : '';
+            addProgress(`  ${event.model}: ${event.status}${targetStr}`);
+          } else if (event.type === 'error') {
+            addProgress(event.message, 'error');
+          } else if (event.type === 'warning') {
+            addProgress(event.message);
+          }
+        }
+
+        addProgress('Done!', 'phase');
+        currentResult = data.result;
+        renderResults(data.result);
+      } catch (e) {
+        addProgress('Network error: ' + e.message, 'error');
+      } finally {
+        runBtn.disabled = false;
+        runBtn.innerHTML = 'Run Multi-AI Critique';
+      }
+    }
+
+    function renderResults(result) {
+      const container = document.getElementById('resultsContent');
+      container.innerHTML = '';
+
+      const modelKeys = Object.keys(result.critiques);
+      for (const key of modelKeys) {
+        const target = result.critiques[key];
+        const section = document.createElement('div');
+        section.className = 'model-section';
+
+        let critiquesHtml = '';
+        const criticKeys = Object.keys(target.critiques);
+        for (const ck of criticKeys) {
+          const c = target.critiques[ck];
+          critiquesHtml += `
+            <div class="critique-block">
+              <h5>${c.name}'s Critique</h5>
+              <div class="critique-text">${escapeHtml(c.text)}</div>
+            </div>`;
+        }
+
+        section.innerHTML = `
+          <div class="model-header" onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'none' ? 'block' : 'none'">
+            <span>${target.name}</span>
+            <span style="font-size:0.8rem;color:var(--text-muted)">click to toggle</span>
+          </div>
+          <div class="model-body">
+            <div class="response-block">
+              <h4>Original Response</h4>
+              <div class="response-text">${escapeHtml(target.originalResponse)}</div>
+            </div>
+            <div class="critique-section">
+              <h4>Critiques from Other Models</h4>
+              ${critiquesHtml}
+            </div>
+          </div>`;
+
+        container.appendChild(section);
+      }
+
+      document.getElementById('results').style.display = 'block';
+      document.getElementById('exportBar').style.display = 'flex';
+      document.getElementById('exportStatus').textContent = '';
+      document.getElementById('exportLink').innerHTML = '';
+    }
+
+    async function exportToDoc() {
+      if (!currentResult) return;
+
+      const btn = document.getElementById('exportBtn');
+      const status = document.getElementById('exportStatus');
+      const link = document.getElementById('exportLink');
+
+      btn.disabled = true;
+      status.textContent = 'Exporting...';
+      link.innerHTML = '';
+
+      try {
+        const res = await fetch('/api/export-to-gdoc', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ result: currentResult }),
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          if (data.authUrl) {
+            status.textContent = 'Authentication required.';
+            link.innerHTML = `<a href="${data.authUrl}">Connect Google Account</a>`;
+          } else {
+            status.textContent = 'Error: ' + data.error;
+          }
+          return;
+        }
+
+        status.textContent = 'Exported!';
+        link.innerHTML = `<a href="${data.doc.url}" target="_blank">Open Google Doc: ${escapeHtml(data.doc.title)}</a>`;
+      } catch (e) {
+        status.textContent = 'Network error: ' + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>

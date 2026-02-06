@@ -1,0 +1,20 @@
+{
+  "name": "multi-ai-critique-service",
+  "version": "1.0.0",
+  "description": "Web service that sends prompts to Claude, ChatGPT, Grok, and Gemini, then has each model critique the others' responses and exports results to Google Docs",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0",
+    "openai": "^4.77.0",
+    "@google/generative-ai": "^0.21.0",
+    "googleapis": "^144.0.0",
+    "express": "^4.21.0",
+    "express-session": "^1.18.1",
+    "dotenv": "^16.4.7",
+    "uuid": "^11.0.0"
+  }
+}
